@@ -3,182 +3,297 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IoT Monitoring Dashboard</title>
+    <title>Dashboard Monitoring IoT - Realtime</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; margin: 20px; }
-        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
-        h2 { text-align: center; color: #333; }
-        
-        /* Panel Kontrol */
-        .controls { display: flex; justify-content: space-around; background: #eee; padding: 15px; border-radius: 8px; margin-bottom: 20px; flex-wrap: wrap; }
-        .status-box { padding: 10px 20px; border-radius: 5px; font-weight: bold; }
-        .status-on { background: #d4edda; color: #155724; }
-        .status-off { background: #f8d7da; color: #721c24; }
-        
-        button { padding: 10px 20px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; transition: 0.3s; }
-        .btn-start { background: #28a745; color: white; }
-        .btn-stop { background: #dc3545; color: white; }
-        .btn-start:disabled, .btn-stop:disabled { background: #ccc; }
+        :root {
+            --primary: #007bff;
+            --danger: #dc3545;
+            --success: #28a745;
+            --warning: #ffc107;
+            --dark: #212529;
+            --light: #f8f9fa;
+        }
 
-        /* Grafik & Tabel */
-        .chart-container { position: relative; height: 40vh; width: 100%; margin-bottom: 30px; }
-        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
-        table, th, td { border: 1px solid #ddd; }
-        th, td { padding: 12px; text-align: center; }
-        th { background-color: #007bff; color: white; }
-        tr:nth-child(even) { background-color: #f2f2f2; }
-        
-        .alert { color: red; font-weight: bold; animation: blink 1s infinite; }
-        @keyframes blink { 0% {opacity: 1;} 50% {opacity: 0;} 100% {opacity: 1;} }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #e9ecef; 
+            margin: 0; 
+            padding: 20px; 
+        }
+
+        .container { 
+            max-width: 1200px; 
+            margin: auto; 
+            background: white; 
+            padding: 25px; 
+            border-radius: 15px; 
+            box-shadow: 0 8px 30px rgba(0,0,0,0.1); 
+        }
+
+        header {
+            text-align: center;
+            border-bottom: 2px solid var(--light);
+            margin-bottom: 25px;
+            padding-bottom: 10px;
+        }
+
+        /* Panel Kontrol */
+        .control-panel { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            background: var(--light); 
+            padding: 20px; 
+            border-radius: 12px; 
+            margin-bottom: 25px;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .status-indicator {
+            padding: 10px 20px;
+            border-radius: 30px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 14px;
+            letter-spacing: 1px;
+        }
+
+        .online { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .offline { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+        select, button {
+            padding: 10px 15px;
+            border-radius: 8px;
+            border: 1px solid #ddd;
+            outline: none;
+        }
+
+        button { 
+            cursor: pointer; 
+            color: white; 
+            border: none; 
+            font-weight: bold;
+            transition: all 0.3s ease;
+        }
+
+        .btn-start { background: var(--success); }
+        .btn-start:hover { background: #218838; transform: translateY(-2px); }
+        .btn-stop { background: var(--danger); }
+        .btn-stop:hover { background: #c82333; transform: translateY(-2px); }
+        button:disabled { background: #adb5bd; cursor: not-allowed; transform: none; }
+
+        /* Area Grafik */
+        .chart-box {
+            background: #fff;
+            border: 1px solid #dee2e6;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 30px;
+            height: 450px;
+        }
+
+        /* Tabel Data */
+        .table-container { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { padding: 15px; text-align: center; border-bottom: 1px solid #dee2e6; }
+        th { background: var(--dark); color: white; position: sticky; top: 0; }
+        tr:hover { background-color: #f1f3f5; }
+
+        /* Kondisi Khusus */
+        .danger-alert { 
+            background-color: #fff5f5 !important; 
+            color: var(--danger); 
+            font-weight: bold;
+            animation: blinker 1.5s linear infinite;
+        }
+
+        @keyframes blinker {
+            50% { opacity: 0.7; }
+        }
+
+        .badge {
+            padding: 5px 12px;
+            border-radius: 50px;
+            font-size: 12px;
+        }
+        .bg-danger { background: var(--danger); color: white; }
+        .bg-success { background: var(--success); color: white; }
     </style>
 </head>
 <body>
 
 <div class="container">
-    <h2>DASHBOARD MONITORING SENSOR</h2>
+    <header>
+        <h2>🌐 Dashboard Monitoring Sensor ESP32</h2>
+        <p>Data langsung dari Google Sheets Online</p>
+    </header>
 
-    <div class="controls">
+    <div class="control-panel">
         <div>
-            Interval: 
-            <select id="intervalSelect">
+            <strong>Interval:</strong> 
+            <select id="intervalInput">
                 <option value="5000">5 Detik</option>
                 <option value="10000" selected>10 Detik</option>
                 <option value="30000">30 Detik</option>
                 <option value="60000">1 Menit</option>
             </select>
         </div>
-        <div id="logStatus" class="status-box status-off">Logging: STOPPED</div>
-        <div>
+
+        <div id="statusLabel" class="status-indicator offline">Logging: Berhenti</div>
+
+        <div style="display: flex; gap: 10px;">
             <button id="startBtn" class="btn-start" onclick="startLogging()">START</button>
             <button id="stopBtn" class="btn-stop" onclick="stopLogging()" disabled>STOP</button>
         </div>
     </div>
 
-    <div class="chart-container">
-        <canvas id="sensorChart"></canvas>
+    <div class="chart-box">
+        <canvas id="iotChart"></canvas>
     </div>
 
-    <h3>Data Terakhir</h3>
-    <table id="dataTable">
-        <thead>
-            <tr>
-                <th>Tanggal</th>
-                <th>Waktu</th>
-                <th>Temp (°C)</th>
-                <th>Hum (%)</th>
-                <th>MQ135</th>
-                <th>Kondisi</th>
-            </tr>
-        </thead>
-        <tbody>
-            </tbody>
-    </table>
+    <div class="table-container">
+        <h3>📋 Log Data Terkini</h3>
+        <table id="sensorTable">
+            <thead>
+                <tr>
+                    <th>Waktu</th>
+                    <th>Suhu (°C)</th>
+                    <th>Lembap (%)</th>
+                    <th>Gas (MQ)</th>
+                    <th>Kondisi</th>
+                </tr>
+            </thead>
+            <tbody>
+                </tbody>
+        </table>
+    </div>
 </div>
 
 <script>
-    // --- KONFIGURASI ---
-    // Ganti dengan URL CSV dari Google Sheets kamu (File > Share > Publish to Web > CSV)
-    const CSV_URL = "URL_PUBLISH_CSV_GOOGLE_SHEETS_KAMU"; 
-    
-    let loggingActive = false;
-    let logTimer;
-    let sensorChart;
+    // URL Web App Anda
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyuFNvmHBFLH9Cdcx4yH6e21mRhfpZ3XQKYpJ7PiOPYebi7vHw7bmbPw5tnfiIgauc/exec";
 
-    // Inisialisasi Grafik
-    const ctx = document.getElementById('sensorChart').getContext('2d');
-    sensorChart = new Chart(ctx, {
+    let loggingActive = false;
+    let refreshInterval;
+    let chartInstance;
+
+    // Inisialisasi Chart.js
+    const ctx = document.getElementById('iotChart').getContext('2d');
+    chartInstance = new Chart(ctx, {
         type: 'line',
         data: {
             labels: [],
             datasets: [
-                { label: 'Temp (°C)', borderColor: '#ff6384', data: [], fill: false },
-                { label: 'MQ135', borderColor: '#36a2eb', data: [], fill: false }
+                {
+                    label: 'Temperatur (°C)',
+                    borderColor: '#dc3545',
+                    backgroundColor: 'rgba(220, 53, 69, 0.1)',
+                    data: [],
+                    fill: true,
+                    tension: 0.3
+                },
+                {
+                    label: 'Gas MQ135',
+                    borderColor: '#007bff',
+                    backgroundColor: 'rgba(0, 123, 255, 0.1)',
+                    data: [],
+                    fill: true,
+                    tension: 0.3,
+                    yAxisID: 'y1'
+                }
             ]
         },
-        options: { responsive: true, maintainAspectRatio: false }
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: { beginAtZero: true, title: { display: true, text: 'Suhu' } },
+                y1: { 
+                    beginAtZero: true, 
+                    position: 'right', 
+                    title: { display: true, text: 'Nilai MQ' },
+                    grid: { drawOnChartArea: false }
+                }
+            }
+        }
     });
 
     function startLogging() {
         loggingActive = true;
         document.getElementById('startBtn').disabled = true;
         document.getElementById('stopBtn').disabled = false;
-        document.getElementById('logStatus').innerText = "Logging: RUNNING";
-        document.getElementById('logStatus').className = "status-box status-on";
+        document.getElementById('statusLabel').innerText = "Logging: Berjalan";
+        document.getElementById('statusLabel').className = "status-indicator online";
         
-        const interval = document.getElementById('intervalSelect').value;
-        fetchData(); // Ambil data pertama kali
-        logTimer = setInterval(fetchData, interval);
+        const ms = document.getElementById('intervalInput').value;
+        fetchData(); 
+        refreshInterval = setInterval(fetchData, ms);
     }
 
     function stopLogging() {
         loggingActive = false;
         document.getElementById('startBtn').disabled = false;
         document.getElementById('stopBtn').disabled = true;
-        document.getElementById('logStatus').innerText = "Logging: STOPPED";
-        document.getElementById('logStatus').className = "status-box status-off";
-        clearInterval(logTimer);
+        document.getElementById('statusLabel').innerText = "Logging: Berhenti";
+        document.getElementById('statusLabel').className = "status-indicator offline";
+        clearInterval(refreshInterval);
     }
 
     async function fetchData() {
+        if (!loggingActive) return;
+
         try {
-            // Kita gunakan cache buster (?t=...) agar browser selalu ambil data terbaru
-            const response = await fetch(CSV_URL + "?t=" + new Date().getTime());
-            const data = await response.text();
-            processData(data);
+            // Meminta data JSON dari Apps Script
+            const response = await fetch(SCRIPT_URL);
+            const data = await response.json();
+            
+            if (data && data.length > 0) {
+                updateDashboard(data);
+            }
         } catch (error) {
             console.error("Gagal mengambil data:", error);
         }
     }
 
-    function processData(csvText) {
-        const rows = csvText.split('\n').slice(1); // Lewati header
-        const tableBody = document.querySelector("#dataTable tbody");
-        tableBody.innerHTML = ""; // Kosongkan tabel
+    function updateDashboard(data) {
+        const tableBody = document.querySelector("#sensorTable tbody");
+        tableBody.innerHTML = ""; 
 
         const labels = [];
         const tempPoints = [];
         const mqPoints = [];
 
-        // Ambil 10 data terakhir saja untuk grafik
-        const lastData = rows.filter(row => row.trim() !== "").slice(-10);
-
-        lastData.forEach(row => {
-            const cols = row.split(','); // Sesuaikan jika CSV kamu pakai semicolon (;)
-            if (cols.length >= 5) {
-                const [tgl, wkt, temp, hum, mq] = cols;
-                
-                // Cek Kondisi Khusus
-                let kondisi = "Normal";
-                let alertClass = "";
-                if (parseFloat(temp) > 30 || parseInt(mq) > 1000) {
-                    kondisi = "BAHAYA!";
-                    alertClass = "alert";
-                }
-
-                // Update Tabel
-                const newRow = `<tr>
-                    <td>${tgl}</td>
-                    <td>${wkt}</td>
-                    <td>${temp}</td>
-                    <td>${hum}</td>
-                    <td>${mq}</td>
-                    <td class="${alertClass}">${kondisi}</td>
-                </tr>`;
-                tableBody.insertAdjacentHTML('afterbegin', newRow);
-
-                // Siapkan Data Grafik
-                labels.push(wkt);
-                tempPoints.push(parseFloat(temp));
-                mqPoints.push(parseInt(mq));
-            }
+        // Ambil 10 data terakhir untuk grafik
+        const forChart = data.slice(-10);
+        forChart.forEach(item => {
+            labels.push(item.waktu);
+            tempPoints.push(item.temp);
+            mqPoints.push(item.mq);
         });
 
         // Update Grafik
-        sensorChart.data.labels = labels;
-        sensorChart.data.datasets[0].data = tempPoints;
-        sensorChart.data.datasets[1].data = mqPoints;
-        sensorChart.update();
+        chartInstance.data.labels = labels;
+        chartInstance.data.datasets[0].data = tempPoints;
+        chartInstance.data.datasets[1].data = mqPoints;
+        chartInstance.update();
+
+        // Update Tabel (Tampilkan 20 data terbaru, urutan terbaru di atas)
+        data.reverse().forEach(item => {
+            const isDanger = (item.temp > 30 || item.mq > 1000);
+            const rowClass = isDanger ? "danger-alert" : "";
+            const statusBadge = isDanger ? '<span class="badge bg-danger">BAHAYA</span>' : '<span class="badge bg-success">AMAN</span>';
+
+            const row = `<tr class="${rowClass}">
+                <td>${item.waktu}</td>
+                <td>${item.temp} °C</td>
+                <td>${item.hum} %</td>
+                <td>${item.mq}</td>
+                <td>${statusBadge}</td>
+            </tr>`;
+            tableBody.insertAdjacentHTML('beforeend', row);
+        });
     }
 </script>
 
