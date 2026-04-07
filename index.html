@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IoT Monitoring Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #f4f7f6; margin: 20px; }
+        .container { max-width: 1000px; margin: auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+        h2 { text-align: center; color: #333; }
+        
+        /* Panel Kontrol */
+        .controls { display: flex; justify-content: space-around; background: #eee; padding: 15px; border-radius: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+        .status-box { padding: 10px 20px; border-radius: 5px; font-weight: bold; }
+        .status-on { background: #d4edda; color: #155724; }
+        .status-off { background: #f8d7da; color: #721c24; }
+        
+        button { padding: 10px 20px; cursor: pointer; border: none; border-radius: 5px; font-weight: bold; transition: 0.3s; }
+        .btn-start { background: #28a745; color: white; }
+        .btn-stop { background: #dc3545; color: white; }
+        .btn-start:disabled, .btn-stop:disabled { background: #ccc; }
+
+        /* Grafik & Tabel */
+        .chart-container { position: relative; height: 40vh; width: 100%; margin-bottom: 30px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        table, th, td { border: 1px solid #ddd; }
+        th, td { padding: 12px; text-align: center; }
+        th { background-color: #007bff; color: white; }
+        tr:nth-child(even) { background-color: #f2f2f2; }
+        
+        .alert { color: red; font-weight: bold; animation: blink 1s infinite; }
+        @keyframes blink { 0% {opacity: 1;} 50% {opacity: 0;} 100% {opacity: 1;} }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>DASHBOARD MONITORING SENSOR</h2>
+
+    <div class="controls">
+        <div>
+            Interval: 
+            <select id="intervalSelect">
+                <option value="5000">5 Detik</option>
+                <option value="10000" selected>10 Detik</option>
+                <option value="30000">30 Detik</option>
+                <option value="60000">1 Menit</option>
+            </select>
+        </div>
+        <div id="logStatus" class="status-box status-off">Logging: STOPPED</div>
+        <div>
+            <button id="startBtn" class="btn-start" onclick="startLogging()">START</button>
+            <button id="stopBtn" class="btn-stop" onclick="stopLogging()" disabled>STOP</button>
+        </div>
+    </div>
+
+    <div class="chart-container">
+        <canvas id="sensorChart"></canvas>
+    </div>
+
+    <h3>Data Terakhir</h3>
+    <table id="dataTable">
+        <thead>
+            <tr>
+                <th>Tanggal</th>
+                <th>Waktu</th>
+                <th>Temp (°C)</th>
+                <th>Hum (%)</th>
+                <th>MQ135</th>
+                <th>Kondisi</th>
+            </tr>
+        </thead>
+        <tbody>
+            </tbody>
+    </table>
+</div>
+
+<script>
+    // --- KONFIGURASI ---
+    // Ganti dengan URL CSV dari Google Sheets kamu (File > Share > Publish to Web > CSV)
+    const CSV_URL = "URL_PUBLISH_CSV_GOOGLE_SHEETS_KAMU"; 
+    
+    let loggingActive = false;
+    let logTimer;
+    let sensorChart;
+
+    // Inisialisasi Grafik
+    const ctx = document.getElementById('sensorChart').getContext('2d');
+    sensorChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: [],
+            datasets: [
+                { label: 'Temp (°C)', borderColor: '#ff6384', data: [], fill: false },
+                { label: 'MQ135', borderColor: '#36a2eb', data: [], fill: false }
+            ]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+    });
+
+    function startLogging() {
+        loggingActive = true;
+        document.getElementById('startBtn').disabled = true;
+        document.getElementById('stopBtn').disabled = false;
+        document.getElementById('logStatus').innerText = "Logging: RUNNING";
+        document.getElementById('logStatus').className = "status-box status-on";
+        
+        const interval = document.getElementById('intervalSelect').value;
+        fetchData(); // Ambil data pertama kali
+        logTimer = setInterval(fetchData, interval);
+    }
+
+    function stopLogging() {
+        loggingActive = false;
+        document.getElementById('startBtn').disabled = false;
+        document.getElementById('stopBtn').disabled = true;
+        document.getElementById('logStatus').innerText = "Logging: STOPPED";
+        document.getElementById('logStatus').className = "status-box status-off";
+        clearInterval(logTimer);
+    }
+
+    async function fetchData() {
+        try {
+            // Kita gunakan cache buster (?t=...) agar browser selalu ambil data terbaru
+            const response = await fetch(CSV_URL + "?t=" + new Date().getTime());
+            const data = await response.text();
+            processData(data);
+        } catch (error) {
+            console.error("Gagal mengambil data:", error);
+        }
+    }
+
+    function processData(csvText) {
+        const rows = csvText.split('\n').slice(1); // Lewati header
+        const tableBody = document.querySelector("#dataTable tbody");
+        tableBody.innerHTML = ""; // Kosongkan tabel
+
+        const labels = [];
+        const tempPoints = [];
+        const mqPoints = [];
+
+        // Ambil 10 data terakhir saja untuk grafik
+        const lastData = rows.filter(row => row.trim() !== "").slice(-10);
+
+        lastData.forEach(row => {
+            const cols = row.split(','); // Sesuaikan jika CSV kamu pakai semicolon (;)
+            if (cols.length >= 5) {
+                const [tgl, wkt, temp, hum, mq] = cols;
+                
+                // Cek Kondisi Khusus
+                let kondisi = "Normal";
+                let alertClass = "";
+                if (parseFloat(temp) > 30 || parseInt(mq) > 1000) {
+                    kondisi = "BAHAYA!";
+                    alertClass = "alert";
+                }
+
+                // Update Tabel
+                const newRow = `<tr>
+                    <td>${tgl}</td>
+                    <td>${wkt}</td>
+                    <td>${temp}</td>
+                    <td>${hum}</td>
+                    <td>${mq}</td>
+                    <td class="${alertClass}">${kondisi}</td>
+                </tr>`;
+                tableBody.insertAdjacentHTML('afterbegin', newRow);
+
+                // Siapkan Data Grafik
+                labels.push(wkt);
+                tempPoints.push(parseFloat(temp));
+                mqPoints.push(parseInt(mq));
+            }
+        });
+
+        // Update Grafik
+        sensorChart.data.labels = labels;
+        sensorChart.data.datasets[0].data = tempPoints;
+        sensorChart.data.datasets[1].data = mqPoints;
+        sensorChart.update();
+    }
+</script>
+
+</body>
+</html>
